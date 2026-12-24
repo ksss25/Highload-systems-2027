@@ -1,0 +1,117 @@
+---
+openapi: 3.1.0
+info:
+  title: i2i-selector
+  version: 1.0.0
+  description: Внутренний интерфейс кандидатов по локальному снимку.
+security:
+- serviceAuth: []
+paths:
+  "/v1/similar-tracks":
+    post:
+      operationId: similarTracks
+      description: Читает до 40 соседей seed-трека из одной активной версии индекса.
+        Пустой список означает отсутствие соседей.
+      responses:
+        '200':
+          description: Успешная обработка
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SimilarResponse"
+        '400':
+          description: Некорректный запрос или просроченное клиентское событие
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: Требуется действительная авторизация
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Контекст пользователя не даёт доступ к операции
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Превышен лимит. Новый запрос возможен после Retry-After
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 0
+              description: Пауза в секундах
+        '500':
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '503':
+          description: Операция или обязательная зависимость временно недоступна
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '504':
+          description: Истёк дедлайн запроса
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      x-scenarios:
+      - C1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SimilarRequest"
+components:
+  securitySchemes:
+    serviceAuth:
+      type: mutualTLS
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          maxLength: 40
+        message:
+          type: string
+          maxLength: 160
+    SimilarRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - seedTrackId
+      properties:
+        seedTrackId:
+          type: string
+          pattern: "^[0-9]{1,20}$"
+    SimilarResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - trackIds
+      properties:
+        trackIds:
+          type: array
+          items:
+            type: string
+            pattern: "^[0-9]{1,20}$"
+          maxItems: 40
+          uniqueItems: true
