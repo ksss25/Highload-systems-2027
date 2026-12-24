@@ -1,0 +1,5 @@
+environment            = "prod"
+kubeconfig_path        = "~/.kube/music-rec-prod"
+kubeconfig_context     = "music-rec-prod"
+monitoring_values_file = "monitoring-values-prod.yaml"
+ingress_ip             = "192.0.2.20"

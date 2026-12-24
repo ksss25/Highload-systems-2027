@@ -1,0 +1,58 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/v2.12.0/C4_Deployment.puml
+title Музыкальный рекомендательный сервис — prod
+LAYOUT_WITH_LEGEND()
+
+Person(listener, "Слушатель и получатель ссылки", "Мобильный клиент или браузер")
+System_Ext(catalog, "Музыкальный каталог", "Внешний API метаданных и прав")
+
+Deployment_Node(ru, "Россия", "Yandex Cloud / ru-central1") {
+    Deployment_Node(edge, "Внешний IP и облачный NLB", "Managed Network Load Balancer") {
+        Container(entry, "Вход HTTPS", "TCP/443", "NLB создаётся контроллером по Service LoadBalancer")
+    }
+    Deployment_Node(vpc, "Приватная сеть", "VPC: по подсети в каждой зоне") {
+        Deployment_Node(k8s, "Managed Kubernetes 1.32", "Региональный control plane в a, b, d") {
+            Deployment_Node(workers, "Рабочие узлы", "3 зоны × 2 ВМ standard-v3", "Показана зона-близнец, множители на одну зону при минимуме HPA") {
+                Container(ingress, "Istio gateway ×1", "Envoy", "TLS и маршрутизация")
+                Container(mesh, "istiod ×1", "Istio", "Управление sidecar")
+                Container(apphost, "apphost ×2", "Java + Envoy", "Входной API")
+                Container(rec, "music-rec ×2–3", "Java + Envoy", "Выдача и сейфтопы; HPA 6–9 всего")
+                Container(api, "music-api ×2", "Java + Envoy", "События, реакции и ссылки")
+                Container(sel, "i2i-selector ×2", "Java + Envoy", "Индекс похожих треков")
+                Container(worker, "profile-worker ×2", "Java + Envoy", "Применение событий")
+                Container(journal, "journal-controller ×1", "Java + Envoy", "Межзонные копии, watermark и выбор активного журнала")
+                ContainerDb(redis, "Redis ×1", "Redis / self-hosted", "Восстанавливаемый кэш в памяти")
+            }
+            Container(monitor, "Стек наблюдения", "Prometheus Operator, 2 Prometheus, metrics-server", "Два зональных тома по 50 ГиБ")
+        }
+        Deployment_Node(managedPg, "Managed PostgreSQL", "Зоны a, b, d") {
+            ContainerDb(pg, "Primary + 2 standby", "PostgreSQL 16", "320 ГиБ на хост; синхронное подтверждение")
+        }
+        Deployment_Node(managedKafka, "Managed Kafka", "Один кластер в каждой зоне a, b, d") {
+            ContainerDb(kafka, "Активный журнал + 2 тёплые копии", "Kafka; по 3 брокера и 200 ГиБ на брокер", "Локальный RF 3, min ISR 2")
+        }
+    }
+    System_Ext(state, "Object Storage / состояния", "Четыре ключа Terraform, шифрование, блокировка")
+}
+
+Rel(listener, entry, "Запросы", "HTTPS")
+Rel(entry, ingress, "Переадресация", "TCP/30443")
+Rel(ingress, apphost, "Маршруты /v1 и /share", "HTTP")
+Rel(mesh, ingress, "Конфигурация прокси", "xDS")
+Rel(apphost, rec, "Выдача", "HTTP")
+Rel(apphost, api, "События, реакции и ссылки", "HTTP")
+Rel(rec, sel, "Кандидаты", "HTTP")
+Rel(sel, redis, "Кэш", "RESP")
+Rel(rec, pg, "Профиль и исключения", "TLS / 6432")
+Rel(api, pg, "Реакции и коллекция", "TLS / 6432")
+Rel(api, kafka, "Прослушивания и отметки", "SASL_SSL / 9091")
+Rel(kafka, worker, "Доставка событий", "SASL_SSL / 9091")
+Rel(worker, pg, "Профиль и outbox", "TLS / 6432")
+Rel(journal, kafka, "Копирование журнала и watermark", "SASL_SSL / 9091")
+Rel(api, journal, "Эпоха и активный кластер", "HTTP внутри сети")
+Rel(worker, journal, "Активный кластер и подтверждённые позиции", "HTTP внутри сети")
+Rel(rec, catalog, "Проверка пачки", "HTTPS через NAT")
+Rel(api, catalog, "Проверка трека", "HTTPS через NAT")
+Rel(monitor, rec, "Scrape /metrics", "HTTP")
+Rel(monitor, worker, "Scrape /metrics", "HTTP")
+@enduml

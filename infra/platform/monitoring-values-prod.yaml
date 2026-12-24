@@ -1,0 +1,56 @@
+crds:
+  enabled: true
+defaultRules:
+  create: false
+alertmanager:
+  enabled: false
+grafana:
+  enabled: false
+nodeExporter:
+  enabled: false
+kubeStateMetrics:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+prometheusOperator:
+  enabled: true
+  admissionWebhooks:
+    enabled: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+  prometheusConfigReloader:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+prometheus:
+  enabled: true
+  prometheusSpec:
+    replicas: 2
+    retention: 14d
+    retentionSize: 40GB
+    scrapeInterval: 15s
+    podAntiAffinity: hard
+    podAntiAffinityTopologyKey: topology.kubernetes.io/zone
+    serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorNamespaceSelector: {}
+    resources:
+      requests:
+        cpu: 750m
+        memory: 3072Mi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: yc-network-ssd
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 50Gi

@@ -1,0 +1,5 @@
+environment            = "dev"
+kubeconfig_path        = "~/.kube/music-rec-dev"
+kubeconfig_context     = "music-rec-dev"
+monitoring_values_file = "monitoring-values-dev.yaml"
+ingress_ip             = "192.0.2.10"

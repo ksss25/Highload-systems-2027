@@ -1,0 +1,5 @@
+apiVersion: v2
+name: workload
+description: Shared application Deployment, Service, HPA and lifecycle settings
+type: application
+version: 0.1.0

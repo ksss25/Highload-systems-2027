@@ -1,0 +1,34 @@
+apiVersion: v2
+name: music-platform
+description: Musical recommendation system workloads
+type: application
+version: 0.1.0
+dependencies:
+  - name: workload
+    alias: apphost
+    version: 0.1.0
+    repository: file://../workload
+  - name: workload
+    alias: music-rec
+    version: 0.1.0
+    repository: file://../workload
+  - name: workload
+    alias: music-api
+    version: 0.1.0
+    repository: file://../workload
+  - name: workload
+    alias: i2i-selector
+    version: 0.1.0
+    repository: file://../workload
+  - name: workload
+    alias: profile-worker
+    version: 0.1.0
+    repository: file://../workload
+  - name: workload
+    alias: journal-controller
+    version: 0.1.0
+    repository: file://../workload
+  - name: workload
+    alias: redis
+    version: 0.1.0
+    repository: file://../workload
