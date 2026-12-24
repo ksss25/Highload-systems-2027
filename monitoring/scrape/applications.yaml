@@ -1,0 +1,41 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: music-applications
+  labels:
+    monitoring-scope: music-operations
+spec:
+  namespaceSelector:
+    matchNames: [music]
+  selector:
+    matchLabels:
+      ops.music/scrape: "true"
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 5s
+      relabelings:
+        - targetLabel: job
+          replacement: music-application-metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: music-sidecars
+  labels:
+    monitoring-scope: music-operations
+spec:
+  namespaceSelector:
+    matchNames: [music]
+  selector:
+    matchLabels:
+      ops.music/scrape: "true"
+  podMetricsEndpoints:
+    - port: http-envoy-prom
+      path: /stats/prometheus
+      interval: 15s
+      scrapeTimeout: 5s
+      relabelings:
+        - targetLabel: job
+          replacement: music-istio-sidecars

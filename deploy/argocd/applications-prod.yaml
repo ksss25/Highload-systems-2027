@@ -1,0 +1,66 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: music-applications-prod
+  namespace: argocd
+spec:
+  project: music-applications-prod
+  source:
+    repoURL: https://github.com/ksss25/Highload-systems-2027.git
+    targetRevision: refs/tags/music-ops-v1.0.0
+    path: deploy/music-platform
+    helm:
+      releaseName: music
+      valueFiles: [values-prod.yaml]
+  destination:
+    server: https://kubernetes.prod.example.com
+    namespace: music
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: music-rec
+      namespace: music
+      jsonPointers: [/spec/replicas]
+  syncPolicy:
+    syncOptions:
+      - PruneLast=true
+      - RespectIgnoreDifferences=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: music-gateway-prod
+  namespace: argocd
+spec:
+  project: music-gateway-prod
+  source:
+    repoURL: https://github.com/ksss25/Highload-systems-2027.git
+    targetRevision: refs/tags/music-ops-v1.0.0
+    path: deploy/music-gateway
+    helm:
+      releaseName: music-gateway
+      valueFiles: [values-prod.yaml]
+  destination:
+    server: https://kubernetes.prod.example.com
+    namespace: istio-ingress
+  syncPolicy:
+    syncOptions:
+      - PruneLast=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: music-monitoring-prod
+  namespace: argocd
+spec:
+  project: music-monitoring-prod
+  source:
+    repoURL: https://github.com/ksss25/Highload-systems-2027.git
+    targetRevision: refs/tags/music-ops-v1.0.0
+    path: monitoring
+  destination:
+    server: https://kubernetes.prod.example.com
+    namespace: monitoring
+  syncPolicy:
+    syncOptions:
+      - PruneLast=true

@@ -1,0 +1,90 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: music-like-slo
+  labels:
+    monitoring-scope: music-operations
+spec:
+  groups:
+    - name: like.gateway.sli.long
+      interval: 2m
+      rules:
+        - record: music:like_availability_bad_ratio:30d
+          expr: |
+            clamp(1 - (
+              (sum(increase(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="1000.0"}[30d]))
+                or on() (0 * sum(increase(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[30d])) unless on() (sum(increase(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]"}[30d])) > 0)))
+              / sum(increase(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[30d]))
+            ), 0, 1)
+            and on() (sum(increase(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[30d])) > 0)
+        - record: music:like_latency_bad_ratio:30d
+          expr: |
+            clamp(1 - (
+              sum(increase(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="300.0"}[30d]))
+              / sum(increase(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="+Inf"}[30d]))
+            ), 0, 1)
+            and on() (sum(increase(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="+Inf"}[30d])) > 0)
+    - name: like.gateway.sli.short
+      interval: 30s
+      rules:
+        - record: music:gateway_scrape_ok
+          expr: max(up{job="music-ingress-gateway"})
+        - record: music:gateway_history_30d_ready
+          expr: |
+            (max(max_over_time(up{job="music-ingress-gateway"}[5m] offset 30d)) == bool 1)
+            or on() vector(0)
+        - record: music:gateway_scrape_coverage_ratio:30d
+          expr: clamp_max(sum_over_time(music:gateway_scrape_ok[30d]) / 86400, 1) or on() vector(0)
+        - record: music:like_availability_bad_ratio:1h
+          expr: |
+            clamp(1 - (
+              (sum(rate(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="1000.0"}[1h]))
+                or on() (0 * sum(rate(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[1h])) unless on() (sum(rate(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]"}[1h])) > 0)))
+              / sum(rate(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[1h]))
+            ), 0, 1)
+            and on() (sum(rate(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[1h])) > 0)
+        - record: music:like_latency_bad_ratio:1h
+          expr: |
+            clamp(1 - (
+              sum(rate(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="300.0"}[1h]))
+              / sum(rate(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="+Inf"}[1h]))
+            ), 0, 1)
+            and on() (sum(rate(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="+Inf"}[1h])) > 0)
+        - record: music:like_availability_bad_ratio:5m
+          expr: |
+            clamp(1 - (
+              (sum(rate(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="1000.0"}[5m]))
+                or on() (0 * sum(rate(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[5m])) unless on() (sum(rate(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]"}[5m])) > 0)))
+              / sum(rate(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[5m]))
+            ), 0, 1)
+            and on() (sum(rate(istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code!~"400|401|403|409"}[5m])) > 0)
+        - record: music:like_latency_bad_ratio:5m
+          expr: |
+            clamp(1 - (
+              sum(rate(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="300.0"}[5m]))
+              / sum(rate(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="+Inf"}[5m]))
+            ), 0, 1)
+            and on() (sum(rate(istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code=~"2[0-9][0-9]",le="+Inf"}[5m])) > 0)
+    - name: like.gateway.alerts
+      interval: 30s
+      rules:
+        - alert: MusicLikeAvailabilityFastBurn
+          expr: |
+            (music:like_availability_bad_ratio:1h / 0.001 > 14.4)
+            and on() (music:like_availability_bad_ratio:5m / 0.001 > 14.4)
+          labels:
+            severity: page
+            scenario: c3_like
+          annotations:
+            summary: "С3 — быстро расходуется бюджет доступности лайков"
+            description: "Доля валидных запросов на лайк без корректного ответа за 1 с превышает бюджет в 14,4 раза в обоих окнах, 1 ч и 5 мин."
+        - alert: MusicLikeLatencyFastBurn
+          expr: |
+            (music:like_latency_bad_ratio:1h / 0.01 > 14.4)
+            and on() (music:like_latency_bad_ratio:5m / 0.01 > 14.4)
+          labels:
+            severity: page
+            scenario: c3_like
+          annotations:
+            summary: "С3 — быстро расходуется бюджет задержки лайков"
+            description: "Доля корректных ответов на лайк дольше 300 мс превышает бюджет p99 в 14,4 раза в обоих окнах, 1 ч и 5 мин."

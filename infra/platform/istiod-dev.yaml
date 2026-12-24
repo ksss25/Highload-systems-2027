@@ -17,6 +17,7 @@ global:
         cpu: "1"
         memory: 512Mi
 meshConfig:
+  enablePrometheusMerge: false
   defaultConfig:
     holdApplicationUntilProxyStarts: true
     terminationDrainDuration: 15s

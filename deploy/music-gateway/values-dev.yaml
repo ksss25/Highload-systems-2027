@@ -1,0 +1,3 @@
+ingress:
+  host: music-dev.example.com
+  secretName: music-dev-tls

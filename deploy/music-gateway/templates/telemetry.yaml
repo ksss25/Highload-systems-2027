@@ -1,0 +1,24 @@
+apiVersion: telemetry.istio.io/v1
+kind: Telemetry
+metadata:
+  name: music-ingress-operation
+spec:
+  selector:
+    matchLabels:
+      istio: ingressgateway
+  metrics:
+    - providers:
+        - name: prometheus
+      overrides:
+        {{- range list "REQUEST_COUNT" "REQUEST_DURATION" }}
+        - match:
+            metric: {{ . }}
+            mode: CLIENT
+          tagOverrides:
+            operation:
+              operation: UPSERT
+              value: >-
+                request.method == 'PUT' &&
+                request.path.matches('^/v1/tracks/[0-9]{1,20}/like([?].*)?$')
+                ? 'c3_like' : 'other'
+        {{- end }}
