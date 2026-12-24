@@ -1,0 +1,107 @@
+{{- range $target := .Values.traffic.mesh }}
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ $target.name }}
+spec:
+  hosts: [{{ if $target.external }}{{ $target.host }}{{ else }}{{ $target.host }}.{{ $.Release.Namespace }}.svc.cluster.local{{ end }}]
+  gateways: [mesh]
+  exportTo: ["."]
+  http:
+    {{- range $target.routes }}
+    - name: {{ .name }}
+      match:
+        - method: {exact: {{ .method }}}
+          uri: {{- toYaml .uri | nindent 12 }}
+      route:
+        - destination:
+            host: {{ if $target.external }}{{ $target.host }}{{ else }}{{ $target.host }}.{{ $.Release.Namespace }}.svc.cluster.local{{ end }}
+            port: {number: {{ ternary 80 8080 $target.external }}}
+      timeout: {{ .timeout }}
+      retries:
+        {{- if .retries }}
+        {{- toYaml .retries | nindent 8 }}
+        {{- else }}
+        attempts: 0
+        {{- end }}
+    {{- end }}
+{{- end }}
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: music-strict
+spec:
+  mtls:
+    mode: STRICT
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: music-prometheus
+spec:
+  selector:
+    matchLabels:
+      ops.music/scrape: "true"
+  mtls:
+    mode: STRICT
+  portLevelMtls:
+    9090:
+      mode: DISABLE
+---
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata:
+  name: external-catalog
+spec:
+  hosts: [catalog.example.com]
+  exportTo: ["."]
+  location: MESH_EXTERNAL
+  ports:
+    - {number: 80, name: http-catalog, protocol: HTTP, targetPort: 443}
+  resolution: DNS
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: external-catalog
+spec:
+  host: catalog.example.com
+  exportTo: ["."]
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        connectTimeout: 75ms
+    portLevelSettings:
+      - port: {number: 80}
+        tls:
+          mode: SIMPLE
+          sni: catalog.example.com
+          subjectAltNames: [catalog.example.com]
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: music-rec-pool
+spec:
+  host: music-rec.{{ .Release.Namespace }}.svc.cluster.local
+  exportTo: ["."]
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL
+    loadBalancer:
+      simple: LEAST_REQUEST
+    connectionPool:
+      tcp:
+        maxConnections: 128
+      http:
+        http1MaxPendingRequests: 64
+        http2MaxRequests: 128
+    {{- if gt (int .Values.traffic.maxEjectionPercent) 0 }}
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: {{ .Values.traffic.maxEjectionPercent }}
+    {{- end }}

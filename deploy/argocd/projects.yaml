@@ -1,0 +1,109 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: music-applications-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/ksss25/Highload-systems-2027.git
+  destinations:
+    - {server: 'https://kubernetes.dev.example.com', namespace: music}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: "", kind: ServiceAccount}
+    - {group: "apps", kind: Deployment}
+    - {group: "autoscaling", kind: HorizontalPodAutoscaler}
+    - {group: "policy", kind: PodDisruptionBudget}
+    - {group: "rbac.authorization.k8s.io", kind: Role}
+    - {group: "rbac.authorization.k8s.io", kind: RoleBinding}
+    - {group: "coordination.k8s.io", kind: Lease}
+    - {group: "networking.istio.io", kind: VirtualService}
+    - {group: "networking.istio.io", kind: DestinationRule}
+    - {group: "networking.istio.io", kind: ServiceEntry}
+    - {group: "security.istio.io", kind: PeerAuthentication}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: music-gateway-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/ksss25/Highload-systems-2027.git
+  destinations:
+    - {server: 'https://kubernetes.dev.example.com', namespace: istio-ingress}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "networking.istio.io", kind: Gateway}
+    - {group: "telemetry.istio.io", kind: Telemetry}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: music-monitoring-dev
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/ksss25/Highload-systems-2027.git
+  destinations:
+    - {server: 'https://kubernetes.dev.example.com', namespace: monitoring}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "monitoring.coreos.com", kind: PodMonitor}
+    - {group: "monitoring.coreos.com", kind: PrometheusRule}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: music-applications-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/ksss25/Highload-systems-2027.git
+  destinations:
+    - {server: 'https://kubernetes.prod.example.com', namespace: music}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "", kind: Service}
+    - {group: "", kind: ServiceAccount}
+    - {group: "apps", kind: Deployment}
+    - {group: "autoscaling", kind: HorizontalPodAutoscaler}
+    - {group: "policy", kind: PodDisruptionBudget}
+    - {group: "rbac.authorization.k8s.io", kind: Role}
+    - {group: "rbac.authorization.k8s.io", kind: RoleBinding}
+    - {group: "coordination.k8s.io", kind: Lease}
+    - {group: "networking.istio.io", kind: VirtualService}
+    - {group: "networking.istio.io", kind: DestinationRule}
+    - {group: "networking.istio.io", kind: ServiceEntry}
+    - {group: "security.istio.io", kind: PeerAuthentication}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: music-gateway-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/ksss25/Highload-systems-2027.git
+  destinations:
+    - {server: 'https://kubernetes.prod.example.com', namespace: istio-ingress}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "networking.istio.io", kind: Gateway}
+    - {group: "telemetry.istio.io", kind: Telemetry}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: music-monitoring-prod
+  namespace: argocd
+spec:
+  sourceRepos:
+    - https://github.com/ksss25/Highload-systems-2027.git
+  destinations:
+    - {server: 'https://kubernetes.prod.example.com', namespace: monitoring}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - {group: "monitoring.coreos.com", kind: PodMonitor}
+    - {group: "monitoring.coreos.com", kind: PrometheusRule}

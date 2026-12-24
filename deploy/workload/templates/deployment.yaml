@@ -20,6 +20,9 @@ spec:
       labels:
         {{- include "music.workload.labels" . | nindent 8 }}
         sidecar.istio.io/inject: {{ .Values.sidecar | quote }}
+        {{- if .Values.metrics }}
+        ops.music/scrape: "true"
+        {{- end }}
       {{- if .Values.sidecar }}
       annotations:
         sidecar.istio.io/nativeSidecar: "true"
@@ -48,6 +51,12 @@ spec:
             matchLabels:
               {{- include "music.workload.labels" . | nindent 14 }}
       {{- end }}
+      {{- with .Values.mountedSecret }}
+      volumes:
+        - name: application-tls
+          secret:
+            secretName: {{ .name }}
+      {{- end }}
       containers:
         - name: app
           image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
@@ -55,13 +64,23 @@ spec:
           ports:
             - name: {{ ternary "http" "redis" (eq .Values.probeMode "http") }}
               containerPort: {{ .Values.port }}
+            {{- if .Values.metrics }}
+            - {name: metrics, containerPort: 9090}
+            {{- end }}
+          {{- with .Values.mountedSecret }}
+          volumeMounts:
+            - {name: application-tls, mountPath: {{ .mountPath }}, readOnly: true}
+          {{- end }}
           {{- with .Values.args }}
           args:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .Values.env }}
+          {{- if or .Values.env .Values.metrics }}
           env:
-            {{- range $name, $value := . }}
+            {{- if .Values.metrics }}
+            - {name: APP_METRICS_PORT, value: "9090"}
+            {{- end }}
+            {{- range $name, $value := .Values.env }}
             - name: {{ $name }}
               value: {{ $value | toString | quote }}
             {{- end }}
@@ -93,13 +112,13 @@ spec:
                 command: ["/app/lifecycle", "drain", "--url=http://127.0.0.1:8080/internal/drain", "--timeout=25s"]
           {{- else }}
           startupProbe:
-            exec: {command: [redis-cli, ping]}
+            exec: {command: [redis-cli, --tls, --cert, /run/tls/redis/tls.crt, --key, /run/tls/redis/tls.key, --cacert, /run/tls/redis/ca.crt, ping]}
             periodSeconds: 2
             failureThreshold: 20
           readinessProbe:
-            exec: {command: [redis-cli, ping]}
+            exec: {command: [redis-cli, --tls, --cert, /run/tls/redis/tls.crt, --key, /run/tls/redis/tls.key, --cacert, /run/tls/redis/ca.crt, ping]}
             periodSeconds: 2
           livenessProbe:
-            exec: {command: [redis-cli, ping]}
+            exec: {command: [redis-cli, --tls, --cert, /run/tls/redis/tls.crt, --key, /run/tls/redis/tls.key, --cacert, /run/tls/redis/ca.crt, ping]}
             periodSeconds: 10
           {{- end }}

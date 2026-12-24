@@ -1,0 +1,139 @@
+rule_files: [like-slo.rules.yaml]
+evaluation_interval: 30s
+fuzzy_compare: true
+
+tests:
+  - name: healthy-with-ignored-traffic
+    interval: 15s
+    input_series:
+      - series: 'up{job="music-ingress-gateway",instance="gateway-a"}'
+        values: '1x250'
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200"}'
+        values: '0+100x250'
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="409"}'
+        values: '0+100x250'
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="other",response_code="503"}'
+        values: '0+100x250'
+      - series: 'istio_requests_total{job="music-istio-sidecars",reporter="source",operation="c3_like",response_code="503"}'
+        values: '0+100x250'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="300.0"}'
+        values: '0+100x250'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="1000.0"}'
+        values: '0+100x250'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="+Inf"}'
+        values: '0+100x250'
+    promql_expr_test:
+      - expr: music:gateway_history_30d_ready
+        eval_time: 1h
+        exp_samples: [{labels: 'music:gateway_history_30d_ready', value: 0}]
+      - expr: music:like_availability_bad_ratio:30d
+        eval_time: 1h
+        exp_samples: [{labels: 'music:like_availability_bad_ratio:30d', value: 0}]
+      - expr: music:like_latency_bad_ratio:30d
+        eval_time: 1h
+        exp_samples: [{labels: 'music:like_latency_bad_ratio:30d', value: 0}]
+    alert_rule_test:
+      - {eval_time: 1h, alertname: MusicLikeAvailabilityFastBurn, exp_alerts: []}
+      - {eval_time: 1h, alertname: MusicLikeLatencyFastBurn, exp_alerts: []}
+
+  - name: both-windows-over-budget
+    interval: 15s
+    input_series:
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200"}'
+        values: '0+100x250'
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="429"}'
+        values: '0+3x250'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="300.0"}'
+        values: '0+80x250'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="1000.0"}'
+        values: '0+100x250'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="+Inf"}'
+        values: '0+100x250'
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: MusicLikeAvailabilityFastBurn
+        exp_alerts:
+          - exp_labels: {severity: page, scenario: c3_like}
+            exp_annotations:
+              summary: "С3 — быстро расходуется бюджет доступности лайков"
+              description: "Доля валидных запросов на лайк без корректного ответа за 1 с превышает бюджет в 14,4 раза в обоих окнах, 1 ч и 5 мин."
+      - eval_time: 1h
+        alertname: MusicLikeLatencyFastBurn
+        exp_alerts:
+          - exp_labels: {severity: page, scenario: c3_like}
+            exp_annotations:
+              summary: "С3 — быстро расходуется бюджет задержки лайков"
+              description: "Доля корректных ответов на лайк дольше 300 мс превышает бюджет p99 в 14,4 раза в обоих окнах, 1 ч и 5 мин."
+
+  - name: short-spike-without-long-window-burn
+    interval: 15s
+    input_series:
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200"}'
+        values: '0+100x250'
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="503"}'
+        values: '0x232 0+40x18'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="300.0"}'
+        values: '0+100x232 23200+40x18'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="1000.0"}'
+        values: '0+100x250'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="+Inf"}'
+        values: '0+100x250'
+    promql_expr_test:
+      - expr: 'count(music:like_availability_bad_ratio:5m / 0.001 > 14.4)'
+        eval_time: 1h
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(music:like_latency_bad_ratio:5m / 0.01 > 14.4)'
+        eval_time: 1h
+        exp_samples: [{labels: '{}', value: 1}]
+    alert_rule_test:
+      - {eval_time: 1h, alertname: MusicLikeAvailabilityFastBurn, exp_alerts: []}
+      - {eval_time: 1h, alertname: MusicLikeLatencyFastBurn, exp_alerts: []}
+
+  - name: all-timeouts-and-no-correct-responses
+    interval: 15s
+    input_series:
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="504"}'
+        values: '0+100x250'
+    promql_expr_test:
+      - expr: music:like_availability_bad_ratio:30d
+        eval_time: 1h
+        exp_samples: [{labels: 'music:like_availability_bad_ratio:30d', value: 1}]
+      - expr: music:like_latency_bad_ratio:30d
+        eval_time: 1h
+        exp_samples: []
+
+  - name: full-window-sees-earlier-errors
+    interval: 1h
+    input_series:
+      - series: 'up{job="music-ingress-gateway",instance="gateway-a"}'
+        values: '1x744'
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200"}'
+        values: '0+100x744'
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="503"}'
+        values: '0+3x239 717x504'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="300.0"}'
+        values: '0+100x744'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="1000.0"}'
+        values: '0+100x744'
+      - series: 'istio_request_duration_milliseconds_bucket{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="200",le="+Inf"}'
+        values: '0+100x744'
+    promql_expr_test:
+      - expr: music:gateway_history_30d_ready
+        eval_time: 30d
+        exp_samples: [{labels: 'music:gateway_history_30d_ready', value: 1}]
+      - expr: 'count(music:like_availability_bad_ratio:30d > 0.009)'
+        eval_time: 30d
+        exp_samples: [{labels: '{}', value: 1}]
+
+
+  - name: zero-valid-traffic
+    interval: 15s
+    input_series:
+      - series: 'istio_requests_total{job="music-ingress-gateway",reporter="source",operation="c3_like",response_code="400"}'
+        values: '0+100x250'
+    promql_expr_test:
+      - {expr: 'music:like_availability_bad_ratio:30d', eval_time: 1h, exp_samples: []}
+      - {expr: 'music:like_latency_bad_ratio:30d', eval_time: 1h, exp_samples: []}
+    alert_rule_test:
+      - {eval_time: 1h, alertname: MusicLikeAvailabilityFastBurn, exp_alerts: []}
+      - {eval_time: 1h, alertname: MusicLikeLatencyFastBurn, exp_alerts: []}

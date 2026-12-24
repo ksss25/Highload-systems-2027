@@ -1,19 +1,4 @@
 apiVersion: networking.istio.io/v1
-kind: Gateway
-metadata:
-  name: music-ingress
-  namespace: istio-ingress
-spec:
-  selector:
-    istio: ingressgateway
-  servers:
-    - port: {number: 443, name: https, protocol: HTTPS}
-      hosts: [{{ .Values.ingress.host | quote }}]
-      tls:
-        mode: SIMPLE
-        credentialName: {{ .Values.ingress.secretName }}
----
-apiVersion: networking.istio.io/v1
 kind: VirtualService
 metadata:
   name: music-public
@@ -21,11 +6,16 @@ spec:
   hosts: [{{ .Values.ingress.host | quote }}]
   gateways: ["istio-ingress/music-ingress"]
   http:
-    - match:
-        - uri: {prefix: /v1/}
-        - uri: {prefix: /share/}
+    {{- range .Values.traffic.ingress }}
+    - name: {{ .name }}
+      match:
+        - method: {exact: {{ .method }}}
+          uri: {{- toYaml .uri | nindent 12 }}
       route:
         - destination:
-            host: apphost.{{ .Release.Namespace }}.svc.cluster.local
+            host: apphost.{{ $.Release.Namespace }}.svc.cluster.local
             port: {number: 8080}
-      timeout: 1s
+      timeout: {{ .timeout }}
+      retries:
+        attempts: 0
+    {{- end }}

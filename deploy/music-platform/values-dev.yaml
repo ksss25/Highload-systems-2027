@@ -1,6 +1,5 @@
 ingress:
   host: music-dev.example.com
-  secretName: music-dev-tls
 
 apphost:
   replicaCount: 1
@@ -13,6 +12,7 @@ apphost:
     maxUnavailable: 1
   image: {repository: registry.example.com/music-rec/apphost, tag: "1.0.0"}
   env:
+    HTTP_CLIENT_RETRIES: "0"
     MUSIC_REC_URL: "http://music-rec:8080"
     MUSIC_API_URL: "http://music-api:8080"
 
@@ -29,8 +29,10 @@ music-rec:
   secretName: music-rec-runtime
   hpa: {enabled: false, minReplicas: 6, maxReplicas: 9, targetCPU: 70}
   env:
+    HTTP_CLIENT_RETRIES: "0"
     I2I_URL: "http://i2i-selector:8080"
-    CATALOG_URL: "https://catalog.example.com"
+    CATALOG_URL: "http://catalog.example.com"
+    CATALOG_CLIENT_RETRIES: "0"
 
 music-api:
   replicaCount: 1
@@ -43,8 +45,11 @@ music-api:
     maxUnavailable: 1
   image: {repository: registry.example.com/music-rec/music-api, tag: "1.0.0"}
   secretName: music-api-runtime
+  mountedSecret: {name: redis-client-tls, mountPath: /run/tls/redis}
   env:
-    CATALOG_URL: "https://catalog.example.com"
+    HTTP_CLIENT_RETRIES: "0"
+    CATALOG_URL: "http://catalog.example.com"
+    CATALOG_CLIENT_RETRIES: "0"
     KAFKA_ACKS: "all"
     JOURNAL_CONTROL_URL: "http://journal-controller:8080"
     JOURNAL_MODE: "single-zone-dev"
@@ -60,7 +65,9 @@ i2i-selector:
     maxUnavailable: 1
   image: {repository: registry.example.com/music-rec/i2i-selector, tag: "1.0.0-dev-snapshot"}
   env:
-    REDIS_URL: "redis://redis:6379"
+    HTTP_CLIENT_RETRIES: "0"
+    REDIS_URL: "rediss://redis:6379"
+    REDIS_TLS_DIR: "/run/tls/redis"
     SNAPSHOT_PATH: "/opt/i2i/index.bin"
 
 profile-worker:
@@ -75,6 +82,7 @@ profile-worker:
   image: {repository: registry.example.com/music-rec/profile-worker, tag: "1.0.0"}
   secretName: profile-worker-runtime
   env:
+    HTTP_CLIENT_RETRIES: "0"
     JOURNAL_CONTROL_URL: "http://journal-controller:8080"
     REACTION_SHARDS: "8"
     REACTION_BATCH_SIZE: "100"
@@ -93,6 +101,7 @@ journal-controller:
   secretName: journal-controller-runtime
   serviceAccountName: journal-controller
   env:
+    HTTP_CLIENT_RETRIES: "0"
     LEASE_NAME: "journal-active"
     LEASE_DURATION_SECONDS: "15"
     RENEW_DEADLINE_SECONDS: "10"
@@ -114,7 +123,11 @@ redis:
   image: {repository: redis, tag: "7.4.2-alpine"}
   sidecar: false
   metrics: false
-  probeMode: tcp
+  probeMode: redisTLS
+  mountedSecret: {name: redis-server-tls, mountPath: /run/tls/redis}
   port: 6379
   terminationGraceSeconds: 15
-  args: ["--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+  args: ["--port", "0", "--tls-port", "6379", "--tls-cert-file", "/run/tls/redis/tls.crt", "--tls-key-file", "/run/tls/redis/tls.key", "--tls-ca-cert-file", "/run/tls/redis/ca.crt", "--tls-auth-clients", "yes", "--protected-mode", "no", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+
+traffic:
+  maxEjectionPercent: 0

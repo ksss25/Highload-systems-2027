@@ -1,0 +1,5 @@
+apiVersion: v2
+name: music-gateway
+description: Public gateway and gateway SLI dimensions
+type: application
+version: 0.1.0

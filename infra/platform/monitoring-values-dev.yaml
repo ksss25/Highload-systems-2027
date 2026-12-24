@@ -42,6 +42,23 @@ prometheus:
     podAntiAffinityTopologyKey: topology.kubernetes.io/zone
     serviceMonitorSelectorNilUsesHelmValues: false
     serviceMonitorNamespaceSelector: {}
+    podMonitorSelector:
+      matchLabels:
+        monitoring-scope: music-operations
+    podMonitorNamespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+    ruleSelector:
+      matchLabels:
+        monitoring-scope: music-operations
+    ruleNamespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+    alertingEndpoints:
+      - namespace: monitoring
+        name: alertmanager
+        port: web
+        apiVersion: v2
     resources:
       requests:
         cpu: 300m

@@ -1,0 +1,46 @@
+traffic:
+  maxEjectionPercent: 0
+  ingress:
+    - {name: recommend, method: POST, uri: {exact: /v1/music-rec/recommendations}, timeout: 500ms}
+    - {name: playback, method: POST, uri: {exact: /v1/playback/events}, timeout: 100ms}
+    - {name: like, method: PUT, uri: {regex: '^/v1/tracks/[0-9]{1,20}/like$'}, timeout: 400ms}
+    - {name: dislike, method: PUT, uri: {regex: '^/v1/tracks/[0-9]{1,20}/dislike$'}, timeout: 300ms}
+    - {name: create-share, method: GET, uri: {regex: '^/v1/tracks/[0-9]{1,20}/share$'}, timeout: 250ms}
+    - {name: open-share, method: GET, uri: {regex: '^/share/tracks/[0-9]{1,20}$'}, timeout: 250ms}
+    - {name: collection, method: GET, uri: {exact: /v1/collection}, timeout: 250ms}
+  mesh:
+    - name: music-rec-mesh
+      host: music-rec
+      external: false
+      routes:
+        - {name: recommend, method: POST, uri: {exact: /v1/music-rec/recommendations}, timeout: 455ms}
+    - name: music-api-mesh
+      host: music-api
+      external: false
+      routes:
+        - {name: playback, method: POST, uri: {exact: /v1/playback/events}, timeout: 85ms}
+        - {name: like, method: PUT, uri: {regex: '^/v1/tracks/[0-9]{1,20}/like$'}, timeout: 270ms}
+        - {name: dislike, method: PUT, uri: {regex: '^/v1/tracks/[0-9]{1,20}/dislike$'}, timeout: 270ms}
+        - {name: create-share, method: GET, uri: {regex: '^/v1/tracks/[0-9]{1,20}/share$'}, timeout: 220ms}
+        - {name: open-share, method: GET, uri: {regex: '^/share/tracks/[0-9]{1,20}$'}, timeout: 220ms}
+        - {name: collection, method: GET, uri: {exact: /v1/collection}, timeout: 205ms}
+    - name: i2i-mesh
+      host: i2i-selector
+      external: false
+      routes:
+        - {name: similar, method: POST, uri: {exact: /v1/similar-tracks}, timeout: 100ms}
+    - name: catalog-mesh
+      host: catalog.example.com
+      external: true
+      routes:
+        - name: check-batch
+          method: POST
+          uri: {exact: /v1/availability/check}
+          timeout: 165ms
+          retries: {attempts: 1, perTryTimeout: 80ms, retryOn: "connect-failure,503,504", backoff: 5ms}
+        - {name: check-track, method: GET, uri: {regex: '^/v1/tracks/[0-9]{1,20}$'}, timeout: 180ms}
+    - name: journal-control-mesh
+      host: journal-controller
+      external: false
+      routes:
+        - {name: read-active, method: GET, uri: {exact: /internal/journal/active}, timeout: 200ms}
