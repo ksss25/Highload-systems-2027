@@ -1,0 +1,24 @@
+replicaCount: 3
+autoscaling:
+  enabled: false
+service:
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8443
+      nodePort: 30443
+resources:
+  requests:
+    cpu: 400m
+    memory: 384Mi
+labels:
+  istio: ingressgateway
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        istio: ingressgateway

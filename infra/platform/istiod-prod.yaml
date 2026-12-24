@@ -1,0 +1,29 @@
+pilot:
+  autoscaleEnabled: false
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+  env:
+    ENABLE_NATIVE_SIDECARS: "true"
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector:
+      matchLabels:
+        app: istiod
+global:
+  proxy:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: "1"
+        memory: 512Mi
+meshConfig:
+  defaultConfig:
+    holdApplicationUntilProxyStarts: true
+    terminationDrainDuration: 15s

@@ -1,0 +1,20 @@
+image:
+  repository: registry.example.com/music-rec/app
+  tag: "1.0.0"
+replicaCount: 1
+port: 8080
+sidecar: true
+spread: false
+metrics: true
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: 500m, memory: 512Mi}
+hpa:
+  enabled: false
+pdb:
+  enabled: false
+terminationGraceSeconds: 60
+probeMode: http
+env: {}
+secretName: ""
+serviceAccountName: ""

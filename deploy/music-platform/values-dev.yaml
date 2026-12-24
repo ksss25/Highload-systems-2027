@@ -1,0 +1,120 @@
+ingress:
+  host: music-dev.example.com
+  secretName: music-dev-tls
+
+apphost:
+  replicaCount: 1
+  spread: false
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+  pdb:
+    enabled: false
+    maxUnavailable: 1
+  image: {repository: registry.example.com/music-rec/apphost, tag: "1.0.0"}
+  env:
+    MUSIC_REC_URL: "http://music-rec:8080"
+    MUSIC_API_URL: "http://music-api:8080"
+
+music-rec:
+  replicaCount: 1
+  spread: false
+  resources:
+    requests: {cpu: 500m, memory: 768Mi}
+    limits: {cpu: 1000m, memory: 1536Mi}
+  pdb:
+    enabled: false
+    maxUnavailable: 1
+  image: {repository: registry.example.com/music-rec/music-rec, tag: "1.0.0"}
+  secretName: music-rec-runtime
+  hpa: {enabled: false, minReplicas: 6, maxReplicas: 9, targetCPU: 70}
+  env:
+    I2I_URL: "http://i2i-selector:8080"
+    CATALOG_URL: "https://catalog.example.com"
+
+music-api:
+  replicaCount: 1
+  spread: false
+  resources:
+    requests: {cpu: 250m, memory: 384Mi}
+    limits: {cpu: 500m, memory: 768Mi}
+  pdb:
+    enabled: false
+    maxUnavailable: 1
+  image: {repository: registry.example.com/music-rec/music-api, tag: "1.0.0"}
+  secretName: music-api-runtime
+  env:
+    CATALOG_URL: "https://catalog.example.com"
+    KAFKA_ACKS: "all"
+    JOURNAL_CONTROL_URL: "http://journal-controller:8080"
+    JOURNAL_MODE: "single-zone-dev"
+
+i2i-selector:
+  replicaCount: 1
+  spread: false
+  resources:
+    requests: {cpu: 500m, memory: 768Mi}
+    limits: {cpu: 1000m, memory: 1536Mi}
+  pdb:
+    enabled: false
+    maxUnavailable: 1
+  image: {repository: registry.example.com/music-rec/i2i-selector, tag: "1.0.0-dev-snapshot"}
+  env:
+    REDIS_URL: "redis://redis:6379"
+    SNAPSHOT_PATH: "/opt/i2i/index.bin"
+
+profile-worker:
+  replicaCount: 1
+  spread: false
+  resources:
+    requests: {cpu: 500m, memory: 512Mi}
+    limits: {cpu: 1000m, memory: 768Mi}
+  pdb:
+    enabled: false
+    maxUnavailable: 1
+  image: {repository: registry.example.com/music-rec/profile-worker, tag: "1.0.0"}
+  secretName: profile-worker-runtime
+  env:
+    JOURNAL_CONTROL_URL: "http://journal-controller:8080"
+    REACTION_SHARDS: "8"
+    REACTION_BATCH_SIZE: "100"
+    REACTION_POLL_MS: "1000"
+
+journal-controller:
+  replicaCount: 1
+  spread: false
+  resources:
+    requests: {cpu: 250m, memory: 384Mi}
+    limits: {cpu: 500m, memory: 768Mi}
+  pdb:
+    enabled: false
+    maxUnavailable: 1
+  image: {repository: registry.example.com/music-rec/journal-controller, tag: "1.0.0"}
+  secretName: journal-controller-runtime
+  serviceAccountName: journal-controller
+  env:
+    LEASE_NAME: "journal-active"
+    LEASE_DURATION_SECONDS: "15"
+    RENEW_DEADLINE_SECONDS: "10"
+    MIRROR_ACK_RESERVE_MS: "5000"
+    WATERMARK_INTERVAL_MS: "1000"
+    WATERMARK_MAX_AGE_MS: "3000"
+    WATERMARK_MAX_LAG_MS: "295000"
+    JOURNAL_MODE: "single-zone-dev"
+
+redis:
+  replicaCount: 1
+  spread: false
+  resources:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: 500m, memory: 512Mi}
+  pdb:
+    enabled: false
+    maxUnavailable: 1
+  image: {repository: redis, tag: "7.4.2-alpine"}
+  sidecar: false
+  metrics: false
+  probeMode: tcp
+  port: 6379
+  terminationGraceSeconds: 15
+  args: ["--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]

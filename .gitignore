@@ -1,0 +1,5 @@
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+deploy/music-platform/charts/
