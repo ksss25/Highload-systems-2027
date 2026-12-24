@@ -1,0 +1,58 @@
+asyncapi: 2.6.0
+info:
+  title: Kafka · журнал прослушиваний и контроль репликации
+  version: 1.0.0
+servers:
+  home:
+    url: kafka.internal:9093
+    protocol: kafka-secure
+    description: Активный кластер логического контейнера kafka. Типовой адрес проекта.
+channels:
+  music-rec.playback.v1:
+    description: Связи 8a и 11. События хранятся 7 суток. Партиционирование по userId.
+    publish:
+      # C2 — приём события прослушивания.
+      operationId: publishPlayback
+      description: music-api записывает событие и ждёт подтверждения Kafka.
+      message: {$ref: '#/components/messages/PlaybackRecorded'}
+    subscribe:
+      # C2 — применение события к профилю.
+      operationId: consumePlayback
+      description: profile-worker применяет событие к профилю и подтверждает offset после коммита SQL.
+      message: {$ref: '#/components/messages/PlaybackRecorded'}
+  music-rec.replication-watermark.v1:
+    description: Связь 8b. Топик с compaction по activeEpoch. Отметка берётся по всем партициям одного резервного ЦОД.
+    publish:
+      # C2 — обновление отметки репликации внутри контейнера kafka.
+      operationId: publishWatermark
+      description: Встроенный процесс контроля репликации публикует актуальную отметку для действующей эпохи.
+      message: {$ref: '#/components/messages/MirrorWatermark'}
+    subscribe:
+      # C2 — проверка допустимого отставания до подтверждения записи.
+      operationId: consumeWatermark
+      description: music-api читает отметку текущей эпохи и проверяет допустимость подтверждения новых событий.
+      message: {$ref: '#/components/messages/MirrorWatermark'}
+components:
+  messages:
+    PlaybackRecorded:
+      # Сценарий C2. Обновлённый профиль используется в C1.
+      name: PlaybackRecorded
+      contentType: application/json
+      schemaFormat: 'application/schema+json;version=draft-07'
+      bindings:
+        kafka:
+          key: {type: string, format: uuid, description: userId}
+          bindingVersion: '0.4.0'
+      payload:
+        $ref: './events/playback-recorded.schema.json'
+    MirrorWatermark:
+      # Сценарий C2. Ограничение RPO журнала.
+      name: MirrorWatermark
+      contentType: application/json
+      schemaFormat: 'application/schema+json;version=draft-07'
+      bindings:
+        kafka:
+          key: {type: string, maxLength: 36, description: activeEpoch}
+          bindingVersion: '0.4.0'
+      payload:
+        $ref: './events/mirror-watermark.schema.json'

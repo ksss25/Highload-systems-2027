@@ -1,0 +1,261 @@
+---
+openapi: 3.1.0
+info:
+  title: catalog
+  version: 1.0.0
+  description: Каталог, используемый системой.
+security:
+- serviceAuth: []
+paths:
+  "/v1/availability/check":
+    post:
+      operationId: checkTracks
+      description: Возвращает подмножество ID, разрешённых данному слушателю по правам
+        каталога и доступу к воспроизведению.
+      responses:
+        '200':
+          description: Успешная обработка
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AllowedTracks"
+        '400':
+          description: Некорректный запрос или просроченное клиентское событие
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: Требуется действительная авторизация
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Контекст пользователя не даёт доступ к операции
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Превышен лимит. Новый запрос возможен после Retry-After
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 0
+              description: Пауза в секундах
+        '500':
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '503':
+          description: Операция или обязательная зависимость временно недоступна
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '504':
+          description: Истёк дедлайн запроса
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      x-scenarios:
+      - C1
+      parameters:
+      - name: X-Region
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 12
+      - name: X-Access-Context
+        in: header
+        required: true
+        schema:
+          type: string
+          maxLength: 256
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CatalogBatch"
+  "/v1/tracks/{trackId}":
+    get:
+      operationId: checkTrack
+      description: Читает один трек и проверяет воспроизведение для контекста запроса,
+        включая гостевой доступ.
+      responses:
+        '200':
+          description: Успешная обработка
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ShareTarget"
+        '400':
+          description: Некорректный запрос или просроченное клиентское событие
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: Требуется действительная авторизация
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: Контекст пользователя не даёт доступ к операции
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Превышен лимит. Новый запрос возможен после Retry-After
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+                minimum: 0
+              description: Пауза в секундах
+        '500':
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '503':
+          description: Операция или обязательная зависимость временно недоступна
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '504':
+          description: Истёк дедлайн запроса
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      x-scenarios:
+      - C5
+      parameters:
+      - name: trackId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^[0-9]{1,20}$"
+      - name: X-Region
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 12
+      - name: X-Access-Context
+        in: header
+        required: true
+        schema:
+          type: string
+          maxLength: 256
+components:
+  securitySchemes:
+    serviceAuth:
+      type: mutualTLS
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          maxLength: 40
+        message:
+          type: string
+          maxLength: 160
+    TrackCard:
+      type: object
+      additionalProperties: false
+      required:
+      - trackId
+      - title
+      - artist
+      properties:
+        trackId:
+          type: string
+          pattern: "^[0-9]{1,20}$"
+        title:
+          type: string
+          maxLength: 120
+        artist:
+          type: string
+          maxLength: 100
+    ShareTarget:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - status
+        - track
+        properties:
+          status:
+            const: AVAILABLE
+          track:
+            "$ref": "#/components/schemas/TrackCard"
+      - type: object
+        additionalProperties: false
+        required:
+        - status
+        - reason
+        properties:
+          status:
+            const: UNAVAILABLE
+          reason:
+            type: string
+            enum:
+            - REGION
+            - ENTITLEMENT
+            - MISSING
+    CatalogBatch:
+      type: object
+      additionalProperties: false
+      required:
+      - trackIds
+      properties:
+        trackIds:
+          type: array
+          items:
+            type: string
+            pattern: "^[0-9]{1,20}$"
+          maxItems: 120
+          uniqueItems: true
+          minItems: 1
+    AllowedTracks:
+      type: object
+      additionalProperties: false
+      required:
+      - trackIds
+      properties:
+        trackIds:
+          type: array
+          items:
+            type: string
+            pattern: "^[0-9]{1,20}$"
+          maxItems: 120
+          uniqueItems: true

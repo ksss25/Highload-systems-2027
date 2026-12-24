@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "C2 — контроль допустимой потери истории прослушивания при отказе одного ЦОД.",
+  "title": "MirrorWatermark",
+  "description": "Значение записи топика music-rec.replication-watermark.v1. Kafka-ключом служит activeEpoch.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["activeEpoch", "durableThrough", "observedAt"],
+  "properties": {
+    "activeEpoch": {"type": "string", "format": "uuid"},
+    "durableThrough": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Граница непрерывного префикса, подтверждённого для всех партиций в одном резервном ЦОД."
+    },
+    "observedAt": {"type": "string", "format": "date-time", "description": "Время проверки реплик."}
+  }
+}
